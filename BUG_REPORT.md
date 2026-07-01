@@ -4,6 +4,19 @@
 **Spec reference:** `sdet_challenge_api.yml`  
 **Date:** 2026-06-30  
 
+## Test Failures vs Root Causes
+
+The test suite contains **37 tests**, of which **11 fail**. These 11 failures map to **6 root cause bugs**. A single bug can trigger multiple test failures because each test covers a specific scenario independently.
+
+| Bug | Tests failing because of it |
+|---|---|
+| BUG-01 — GET returns 500 instead of 404 | `404 — user not found`, `404 — deleted user not retrievable`, `204 — deleted user no longer retrievable`, `user created in dev is not visible in prod`, `user created in prod is not visible in dev` |
+| BUG-02 — DELETE no auth enforcement (dev only) | `401 — missing Authentication header`, `401 — wrong Authentication token`, `401 — empty Authentication token` |
+| BUG-03 — POST duplicate email returns 500 | `409 — duplicate email returns conflict` |
+| BUG-04 — POST invalid email not validated | `400 — invalid email format` |
+| BUG-05 — PUT does not remove old email | `200 — updates email successfully and old email is gone` |
+| BUG-06 — PUT allows duplicate email | `409 — updating email to one that already exists` |
+
 ---
 
 ## BUG-01 — GET `/users/:email` returns 500 instead of 404 when user does not exist
