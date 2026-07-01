@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { ENV, buildUser, createUser, deleteUser } from './helpers';
+import { ENV, NONEXISTENT_EMAIL, INVALID_EMAIL, MIN_AGE, MAX_AGE, buildUser, createUser, deleteUser } from './helpers';
 
 test.describe(`PUT /${ENV}/users/:email — Update User`, () => {
   test('200 — updates name successfully', async ({ request }) => {
@@ -20,11 +20,11 @@ test.describe(`PUT /${ENV}/users/:email — Update User`, () => {
     const user = buildUser();
     await createUser(request, user);
 
-    const updated = { ...user, age: 99 };
+    const updated = { ...user, age: MAX_AGE - 1 };
     const response = await request.put(`/${ENV}/users/${user.email}`, { data: updated });
     expect(response.status()).toBe(200);
     const body = await response.json();
-    expect(body.age).toBe(99);
+    expect(body.age).toBe(MAX_AGE - 1);
 
     await deleteUser(request, user.email);
   });
@@ -32,18 +32,18 @@ test.describe(`PUT /${ENV}/users/:email — Update User`, () => {
   test('200 — updates email successfully and old email is gone', async ({ request }) => {
     const user = buildUser();
     await createUser(request, user);
-    const newEmail = `new.${Date.now()}@example.com`;
-    const updated = { ...user, email: newEmail };
+    const newUser = buildUser();
+    const updated = { ...user, email: newUser.email };
 
     const response = await request.put(`/${ENV}/users/${user.email}`, { data: updated });
     expect(response.status()).toBe(200);
     const body = await response.json();
-    expect(body.email).toBe(newEmail);
+    expect(body.email).toBe(newUser.email);
 
     const oldLookup = await request.get(`/${ENV}/users/${user.email}`);
     expect(oldLookup.status()).toBe(404);
 
-    await deleteUser(request, newEmail);
+    await deleteUser(request, newUser.email);
   });
 
   test('400 — missing name in update', async ({ request }) => {
@@ -65,7 +65,7 @@ test.describe(`PUT /${ENV}/users/:email — Update User`, () => {
     await createUser(request, user);
 
     const response = await request.put(`/${ENV}/users/${user.email}`, {
-      data: { ...user, age: 0 },
+      data: { ...user, age: MIN_AGE - 1 },
     });
     expect(response.status()).toBe(400);
 
@@ -77,7 +77,7 @@ test.describe(`PUT /${ENV}/users/:email — Update User`, () => {
     await createUser(request, user);
 
     const response = await request.put(`/${ENV}/users/${user.email}`, {
-      data: { ...user, age: 151 },
+      data: { ...user, age: MAX_AGE + 1 },
     });
     expect(response.status()).toBe(400);
 
@@ -89,7 +89,7 @@ test.describe(`PUT /${ENV}/users/:email — Update User`, () => {
     await createUser(request, user);
 
     const response = await request.put(`/${ENV}/users/${user.email}`, {
-      data: { ...user, email: 'not-an-email' },
+      data: { ...user, email: INVALID_EMAIL },
     });
     expect(response.status()).toBe(400);
 
@@ -97,8 +97,9 @@ test.describe(`PUT /${ENV}/users/:email — Update User`, () => {
   });
 
   test('404 — updating non-existent user', async ({ request }) => {
-    const response = await request.put(`/${ENV}/users/ghost@example.com`, {
-      data: { name: 'Ghost', email: 'ghost@example.com', age: 40 },
+    const user = buildUser({ email: NONEXISTENT_EMAIL });
+    const response = await request.put(`/${ENV}/users/${NONEXISTENT_EMAIL}`, {
+      data: user,
     });
     expect(response.status()).toBe(404);
     const body = await response.json();

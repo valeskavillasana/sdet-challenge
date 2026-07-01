@@ -1,7 +1,15 @@
 import { APIRequestContext } from '@playwright/test';
 
-export const AUTH_TOKEN = 'mysecrettoken';
+export const AUTH_TOKEN = process.env.AUTH_TOKEN || 'mysecrettoken';
 export const ENV = process.env.ENVIRONMENT || 'dev';
+
+export const INVALID_TOKEN = 'wrongtoken';
+export const NONEXISTENT_EMAIL = 'nonexistent@example.com';
+export const INVALID_EMAIL = 'not-an-email';
+export const MIN_AGE = 1;
+export const MAX_AGE = 150;
+export const DEFAULT_NAME = 'Jane Doe';
+export const DEFAULT_AGE = 30;
 
 export interface User {
   name: string;
@@ -12,9 +20,9 @@ export interface User {
 export function buildUser(overrides: Partial<User> = {}): User {
   const uid = `${Date.now()}.${Math.random().toString(36).slice(2, 7)}`;
   return {
-    name: 'Jane Doe',
+    name: DEFAULT_NAME,
     email: `jane.doe.${uid}@example.com`,
-    age: 30,
+    age: DEFAULT_AGE,
     ...overrides,
   };
 }

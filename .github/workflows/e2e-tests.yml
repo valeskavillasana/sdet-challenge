@@ -8,10 +8,15 @@ on:
   workflow_dispatch:
 
 jobs:
-  test-dev:
-    name: E2E Tests — dev
+  test:
+    name: E2E Tests — ${{ matrix.env }}
     runs-on: ubuntu-latest
     continue-on-error: true
+
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [dev, prod]
 
     steps:
       - name: Checkout repository
@@ -37,71 +42,21 @@ jobs:
       - name: Wait for API to be ready
         run: |
           for i in $(seq 1 15); do
-            curl -sf http://localhost:3000/dev/users && break
+            curl -sf http://localhost:3000/${{ matrix.env }}/users && break
             echo "Waiting for API... attempt $i"
             sleep 2
           done
 
-      - name: Run E2E tests (dev)
+      - name: Run E2E tests (${{ matrix.env }})
         env:
           BASE_URL: http://localhost:3000
-          ENVIRONMENT: dev
-        run: npm test -- --reporter=list,html,json
+          ENVIRONMENT: ${{ matrix.env }}
+        run: npm test
 
-      - name: Upload test report
+      - name: Upload Playwright Report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-report-dev
-          path: |
-            reports/
-          retention-days: 14
-
-  test-prod:
-    name: E2E Tests — prod
-    runs-on: ubuntu-latest
-    continue-on-error: true
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-
-      - name: Start API container
-        run: |
-          docker run -d -p 3000:3000 --name sdet-api \
-            ghcr.io/danielsilva-loanpro/sdet-interview-challenge:latest
-
-      - name: Wait for API to be ready
-        run: |
-          for i in $(seq 1 15); do
-            curl -sf http://localhost:3000/prod/users && break
-            echo "Waiting for API... attempt $i"
-            sleep 2
-          done
-
-      - name: Run E2E tests (prod)
-        env:
-          BASE_URL: http://localhost:3000
-          ENVIRONMENT: prod
-        run: npm test -- --reporter=list,html,json
-
-      - name: Upload test report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-report-prod
-          path: |
-            reports/
+          name: playwright-report-${{ matrix.env }}
+          path: playwright-report/
           retention-days: 14

@@ -34,30 +34,33 @@ Any caller that checks for 404 to detect a missing user will instead receive 500
 
 ---
 
-## BUG-02 — DELETE `/users/:email` does not enforce authentication
+## BUG-02 — DELETE `/users/:email` does not enforce authentication in `dev`
 
 **Endpoint:** `DELETE /{env}/users/{email}`  
-**Environments affected:** `dev`, `prod`  
+**Environments affected:** `dev` only (`prod` correctly returns 401)  
 **Severity:** Critical
 
 ### Expected (per spec)
-The `Authentication` header is required. Requests without it, or with an incorrect token, must return:
+The `Authentication` header is required in both environments. Requests without it, or with an incorrect token, must return:
 ```
 HTTP 401
 { "error": "..." }
 ```
 
-### Actual
+### Actual (`dev` environment)
 - **Missing `Authentication` header** → `HTTP 204` (user is deleted)
 - **Wrong token value** → `HTTP 404` (treated as "user not found", not an auth error)
+- **Empty token** → `HTTP 204` (user is deleted)
 
 ```bash
-# Deletes without any token — should return 401
+# Deletes without any token in dev — should return 401
 curl -X DELETE http://localhost:3000/dev/users/jane@example.com
 ```
 
+`prod` correctly enforces the auth check — this is a **dev-only regression**.
+
 ### Impact
-Any user can be deleted without credentials. This completely bypasses the access control documented in the spec.
+In the `dev` environment, any user can be deleted without credentials, completely bypassing the access control documented in the spec.
 
 ---
 
@@ -96,10 +99,10 @@ Clients cannot distinguish between a true server error and a duplicate-key situa
 
 ---
 
-## BUG-04 — POST `/users` returns 500 instead of 400 for an invalid email format
+## BUG-04 — POST `/users` does not validate email format — different failures per environment
 
 **Endpoint:** `POST /{env}/users`  
-**Environments affected:** `dev`, `prod`  
+**Environments affected:** `dev` and `prod` (different incorrect behavior in each)  
 **Severity:** Medium
 
 ### Expected (per spec)
@@ -110,20 +113,25 @@ HTTP 400
 ```
 
 ### Actual
-```
-HTTP 500
-{ "error": "Internal server error" }
-```
+| Environment | Status | Body |
+|---|---|---|
+| `dev` | `500` | `{"error": "Internal server error"}` |
+| `prod` | `201` | User created with the invalid email |
 
-### Steps to reproduce
 ```bash
+# dev — crashes
 curl -X POST http://localhost:3000/dev/users \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Test","email":"not-an-email","age":25}'
+
+# prod — silently accepts the invalid email
+curl -X POST http://localhost:3000/prod/users \
   -H "Content-Type: application/json" \
   -d '{"name":"Test","email":"not-an-email","age":25}'
 ```
 
 ### Impact
-Input validation is silent — invalid data causes a server crash instead of a client-facing validation error.
+Email format validation is missing in both environments but fails differently: `dev` crashes with a 500 while `prod` silently stores invalid data, corrupting the dataset. Neither returns the expected 400.
 
 ---
 
@@ -203,8 +211,8 @@ Combined with BUG-05, repeated PUT calls can produce multiple records sharing th
 | ID | Endpoint | Issue | Expected | Actual | Severity |
 |----|----------|-------|----------|--------|----------|
 | BUG-01 | `GET /users/:email` | Missing user | 404 | 500 | High |
-| BUG-02 | `DELETE /users/:email` | No auth enforcement | 401 | 204 / 404 | Critical |
+| BUG-02 | `DELETE /users/:email` | No auth enforcement (`dev` only) | 401 | 204 (no token) / 404 (wrong token) | Critical |
 | BUG-03 | `POST /users` | Duplicate email | 409 | 500 | High |
-| BUG-04 | `POST /users` | Invalid email format | 400 | 500 | Medium |
+| BUG-04 | `POST /users` | Invalid email format (`dev`→500, `prod`→201) | 400 | varies by env | Medium |
 | BUG-05 | `PUT /users/:email` | Old email not removed after update | 404 on old | 200 on old | High |
 | BUG-06 | `PUT /users/:email` | No conflict on duplicate email | 409 | 200 | High |

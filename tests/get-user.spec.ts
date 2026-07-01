@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { ENV, buildUser, createUser, deleteUser } from './helpers';
+import { ENV, NONEXISTENT_EMAIL, buildUser, createUser, deleteUser } from './helpers';
 
 test.describe(`GET /${ENV}/users/:email — Get User`, () => {
   test('200 — returns user that exists', async ({ request }) => {
@@ -28,7 +28,7 @@ test.describe(`GET /${ENV}/users/:email — Get User`, () => {
   });
 
   test('404 — user not found', async ({ request }) => {
-    const response = await request.get(`/${ENV}/users/nonexistent@example.com`);
+    const response = await request.get(`/${ENV}/users/${NONEXISTENT_EMAIL}`);
     expect(response.status()).toBe(404);
     const body = await response.json();
     expect(body).toHaveProperty('error');

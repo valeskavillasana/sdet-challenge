@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { AUTH_TOKEN, ENV, buildUser, createUser, deleteUser } from './helpers';
+import { AUTH_TOKEN, INVALID_TOKEN, NONEXISTENT_EMAIL, ENV, buildUser, createUser, deleteUser } from './helpers';
 
 test.describe(`DELETE /${ENV}/users/:email — Delete User`, () => {
   test('204 — deletes existing user with valid auth token', async ({ request }) => {
@@ -36,7 +36,7 @@ test.describe(`DELETE /${ENV}/users/:email — Delete User`, () => {
     await createUser(request, user);
 
     const response = await request.delete(`/${ENV}/users/${user.email}`, {
-      headers: { Authentication: 'wrongtoken' },
+      headers: { Authentication: INVALID_TOKEN },
     });
     expect(response.status()).toBe(401);
     const body = await response.json();
@@ -58,7 +58,7 @@ test.describe(`DELETE /${ENV}/users/:email — Delete User`, () => {
   });
 
   test('404 — deleting non-existent user returns 404', async ({ request }) => {
-    const response = await request.delete(`/${ENV}/users/nobody@example.com`, {
+    const response = await request.delete(`/${ENV}/users/${NONEXISTENT_EMAIL}`, {
       headers: { Authentication: AUTH_TOKEN },
     });
     expect(response.status()).toBe(404);

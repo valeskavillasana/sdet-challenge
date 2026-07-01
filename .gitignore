@@ -1,5 +1,5 @@
 node_modules/
 test-results/
-reports/html/
 playwright-report/
 .env
+reports/
